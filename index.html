@@ -1,0 +1,1739 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Smart Parking – Bãi Xe Thông Minh</title>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <style>
+    /* ── Reset & base ── */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #FFFFFF;
+      --surface: #F3F6FB;
+      --card: #FFFFFF;
+      --border: rgba(0, 0, 0, 0.10);
+      --muted: rgba(0, 0, 0, 0.45);
+      --green: #059669;
+      --blue: #2563EB;
+      --yellow: #D97706;
+      --red: #DC2626;
+      --amber: #D97706;
+      --white: #FFFFFF;
+      --text: #111827;
+      --font: 'Be Vietnam Pro', sans-serif;
+    }
+
+    html,
+    body {
+      height: 100%;
+      background: #E8EDF5;
+      font-family: var(--font);
+      color: var(--text);
+    }
+
+    /* ── Layout ── */
+    .shell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    .phone {
+      width: 390px;
+      background: var(--bg);
+      border-radius: 40px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 24px 60px rgba(0, 0, 0, 0.18);
+      min-height: 780px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Screens ── */
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      min-height: 780px;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* ── Status bar ── */
+    .sbar {
+      padding: 14px 24px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .sbar-time {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .sbar-icons {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    /* ── Header ── */
+    .hdr {
+      padding: 6px 20px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .hdr-back {
+      width: 34px;
+      height: 34px;
+      background: rgba(0, 0, 0, 0.06);
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .hdr-back svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: var(--text);
+      stroke-width: 2.2;
+    }
+
+    .hdr-text h2 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .hdr-text p {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .hdr-action {
+      margin-left: auto;
+      width: 36px;
+      height: 36px;
+      background: rgba(99, 179, 237, 0.12);
+      border-radius: 50%;
+      border: 1px solid rgba(99, 179, 237, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* ── Toast / connection badge ── */
+    .conn-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 20px 8px;
+      padding: 6px 12px;
+      background: rgba(52, 211, 153, 0.08);
+      border: 1px solid rgba(52, 211, 153, 0.2);
+      border-radius: 8px;
+      font-size: 11px;
+      color: var(--green);
+      transition: all 0.3s;
+    }
+
+    .conn-badge.disconnected {
+      background: rgba(248, 113, 113, 0.08);
+      border-color: rgba(248, 113, 113, 0.2);
+      color: var(--red);
+    }
+
+    .conn-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* ── Map screen ── */
+    .map-area {
+      flex: 1;
+      margin: 0 16px;
+      background: var(--surface);
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      padding: 16px 12px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .zone-lbl {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.25);
+      padding: 2px 4px 6px;
+    }
+
+    .slots-row {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      margin-bottom: 6px;
+    }
+
+    .slot {
+      width: 50px;
+      height: 62px;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+      transition: transform .15s, box-shadow .15s;
+      gap: 3px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .slot:active {
+      transform: scale(.95);
+    }
+
+    .slot.free {
+      background: rgba(52, 211, 153, .1);
+      border-color: rgba(52, 211, 153, .35);
+      color: var(--green);
+    }
+
+    .slot.occupied {
+      background: rgba(248, 113, 113, .1);
+      border-color: rgba(248, 113, 113, .2);
+      color: rgba(248, 113, 113, .5);
+      cursor: default;
+    }
+
+    .slot.selected {
+      background: rgba(99, 179, 237, .2);
+      border-color: var(--blue);
+      color: var(--blue);
+      box-shadow: 0 0 14px rgba(99, 179, 237, .35);
+    }
+
+    .slot.recommended {
+      background: rgba(250, 204, 21, .12);
+      border-color: rgba(250, 204, 21, .5);
+      color: var(--yellow);
+    }
+
+    .slot .car {
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .slot .sid {
+      font-size: 9px;
+      font-weight: 700;
+    }
+
+    .slot .star {
+      font-size: 8px;
+      line-height: 1;
+    }
+
+    .road {
+      height: 22px;
+      display: flex;
+      align-items: center;
+      margin: 3px 0;
+      gap: 0;
+    }
+
+    .road-line {
+      flex: 1;
+      height: 2px;
+      background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0, rgba(255, 255, 255, .12) 8px, transparent 8px, transparent 16px);
+    }
+
+    .road-lbl {
+      font-size: 9px;
+      color: rgba(255, 255, 255, .18);
+      padding: 0 10px;
+      white-space: nowrap;
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .legend-i {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 9px;
+      color: var(--muted);
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+    }
+
+    .stats-row {
+      display: flex;
+      gap: 6px;
+      padding: 0 16px 10px;
+    }
+
+    .stat-chip {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .stat-chip .sv {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .stat-chip .sl {
+      font-size: 9px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ── Bottom sheet ── */
+    .bsheet {
+      background: var(--card);
+      border-radius: 22px 22px 0 0;
+      border-top: 1px solid rgba(255, 255, 255, .1);
+      padding: 10px 20px 28px;
+      flex-shrink: 0;
+    }
+
+    .bhandle {
+      width: 36px;
+      height: 3px;
+      background: rgba(255, 255, 255, .15);
+      border-radius: 2px;
+      margin: 0 auto 14px;
+    }
+
+    /* ── Input ── */
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      font-size: 11px;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 11px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      outline: none;
+      transition: border-color .2s;
+      letter-spacing: 0.06em;
+    }
+
+    .field input:focus {
+      border-color: var(--blue);
+    }
+
+    .field input::placeholder {
+      color: rgba(0, 0, 0, 0.3);
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 13px;
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+      letter-spacing: .02em;
+    }
+
+    .btn:active {
+      opacity: .85;
+      transform: scale(.99);
+    }
+
+    .btn:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+
+    .btn-blue {
+      background: linear-gradient(135deg, #2563EB, #1D4ED8);
+      color: #fff;
+    }
+
+    .btn-green {
+      background: linear-gradient(135deg, #059669, #047857);
+      color: #fff;
+    }
+
+    .btn-amber {
+      background: linear-gradient(135deg, #D97706, #B45309);
+      color: #fff;
+    }
+
+    .btn-ghost {
+      background: rgba(0, 0, 0, 0.05);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* ── Info card ── */
+    .icard {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+
+    .irow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+    }
+
+    .irow:last-child {
+      border-bottom: none;
+    }
+
+    .ik {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .iv {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* ── Slot badge ── */
+    .slot-badge {
+      background: rgba(99, 179, 237, .15);
+      border: 1px solid rgba(99, 179, 237, .3);
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--blue);
+      letter-spacing: .06em;
+    }
+
+    /* ── Success icon ── */
+    .sicon {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+    }
+
+    /* ── Camera stream ── */
+    .cam-wrap {
+      margin: 0 16px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid var(--border);
+      position: relative;
+      aspect-ratio: 16 / 9;
+    }
+
+    .cam-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform: rotate(180deg) scale(1.15);
+    }
+
+    .cam-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .cam-badge {
+      background: rgba(0, 0, 0, .7);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, .15);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .cam-badge.live {
+      color: var(--red);
+    }
+
+    .cam-badge.slot {
+      color: var(--blue);
+    }
+
+    /* ── Timer boxes ── */
+    .timer-box {
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .timer-box.amber {
+      background: rgba(251, 191, 36, .1);
+      border: 1px solid rgba(251, 191, 36, .25);
+    }
+
+    .timer-box.green {
+      background: rgba(52, 211, 153, .1);
+      border: 1px solid rgba(52, 211, 153, .25);
+    }
+
+    .tlabel {
+      font-size: 11px;
+    }
+
+    .tval {
+      font-size: 26px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-box.amber .tlabel {
+      color: rgba(251, 191, 36, .7);
+    }
+
+    .timer-box.amber .tval {
+      color: var(--amber);
+    }
+
+    .timer-box.green .tlabel {
+      color: rgba(52, 211, 153, .7);
+    }
+
+    .timer-box.green .tval {
+      color: var(--green);
+    }
+
+    /* ── QR code box ── */
+    .qr-wrap {
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .qr-wrap img {
+      width: 180px;
+      height: 180px;
+      border-radius: 8px;
+    }
+
+    .qr-wrap p {
+      font-size: 11px;
+      color: #333;
+      text-align: center;
+    }
+
+    /* ── Nav dots ── */
+    .nav-dots {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 0 4px;
+    }
+
+    .ndot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .15);
+      cursor: pointer;
+      transition: all .2s;
+    }
+
+    .ndot.active {
+      width: 18px;
+      border-radius: 3px;
+      background: var(--blue);
+    }
+
+    /* ── Scrollable body ── */
+    .scroll-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 20px;
+    }
+
+    .scroll-body::-webkit-scrollbar {
+      width: 3px;
+    }
+
+    .scroll-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, .1);
+      border-radius: 2px;
+    }
+
+    /* ── Gap utils ── */
+    .gap8 {
+      gap: 8px;
+    }
+
+    .gap12 {
+      gap: 12px;
+    }
+
+    .mb8 {
+      margin-bottom: 8px;
+    }
+
+    .mb12 {
+      margin-bottom: 12px;
+    }
+
+    .mb16 {
+      margin-bottom: 16px;
+    }
+
+    .flex {
+      display: flex;
+    }
+
+    .flex-col {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .center {
+      align-items: center;
+      justify-content: center;
+    }
+
+    .between {
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .p20 {
+      padding: 0 20px;
+    }
+
+    .pt8 {
+      padding-top: 8px;
+    }
+
+    /* ── Spinner ── */
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255, 255, 255, .15);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: inline-block;
+    }
+
+    /* ── Slot info row ── */
+    .slot-info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .dist-block {
+      text-align: right;
+    }
+
+    .dist-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    .dist-lbl {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    /* ── Plate row ── */
+    .plate-row {
+      background: rgba(255, 255, 255, .05);
+      border-radius: 11px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .plate-lbl {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .plate-val {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .1em;
+    }
+
+    /* success body */
+    .success-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 20px 28px;
+      gap: 10px;
+    }
+
+    .s-title {
+      font-size: 21px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .s-sub {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.55;
+    }
+
+    /* method btns */
+    .method-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      cursor: pointer;
+      width: 100%;
+      margin-bottom: 7px;
+      transition: background .15s;
+      text-align: left;
+    }
+
+    .method-btn.selected {
+      background: rgba(99, 179, 237, .14);
+      border-color: rgba(99, 179, 237, .4);
+    }
+
+    .micon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .mname {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--white);
+    }
+
+    .msub {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .radio {
+      margin-left: auto;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, .2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .radio.on {
+      border-color: var(--blue);
+      background: var(--blue);
+    }
+
+    .radio.on::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: #fff;
+      border-radius: 50%;
+    }
+
+    /* ── Light-mode overrides for inline dark patterns ── */
+    .s-title {
+      color: var(--text) !important;
+    }
+
+    .s-sub {
+      color: var(--muted) !important;
+    }
+
+    .tlabel {
+      color: var(--muted) !important;
+    }
+
+    .tval {
+      color: var(--text) !important;
+    }
+
+    .nav-title,
+    [id="nav-title"] {
+      color: var(--text) !important;
+    }
+
+    .bsheet {
+      background: var(--surface) !important;
+      border-top: 1px solid var(--border) !important;
+    }
+
+    .bhandle {
+      background: rgba(0, 0, 0, 0.12) !important;
+    }
+
+    .conn-badge {
+      background: rgba(5, 150, 105, .08) !important;
+      border-color: rgba(5, 150, 105, .2) !important;
+    }
+
+    .conn-badge.disconnected {
+      background: rgba(220, 38, 38, .08) !important;
+      border-color: rgba(220, 38, 38, .2) !important;
+    }
+
+    .map-area {
+      background: var(--surface) !important;
+    }
+
+    .road-lbl {
+      color: rgba(0, 0, 0, .35) !important;
+    }
+
+    .zone-lbl {
+      color: rgba(0, 0, 0, .3) !important;
+    }
+
+    .mname {
+      color: var(--text) !important;
+    }
+
+    .msub {
+      color: var(--muted) !important;
+    }
+
+    .plate-lbl {
+      color: var(--muted) !important;
+    }
+
+    .plate-val {
+      color: var(--text) !important;
+    }
+
+    .stat-chip {
+      background: var(--surface) !important;
+    }
+
+    .dist-lbl {
+      color: var(--muted) !important;
+    }
+
+    /* Timer boxes light */
+    .timer-box.amber {
+      background: rgba(215, 119, 6, .08) !important;
+      border: 1px solid rgba(215, 119, 6, .2);
+    }
+
+    .timer-box.green {
+      background: rgba(5, 150, 105, .08) !important;
+      border: 1px solid rgba(5, 150, 105, .2);
+    }
+
+    /* Slot badge */
+    .slot-badge {
+      background: rgba(37, 99, 235, .1) !important;
+      border-color: rgba(37, 99, 235, .25) !important;
+    }
+
+    /* Cam overlay stays dark (on camera feed) */
+    .cam-badge {
+      background: rgba(0, 0, 0, .65) !important;
+    }
+
+    /* success body bg */
+    .success-body {
+      background: var(--bg) !important;
+    }
+
+    /* scroll-body bg */
+    .scroll-body {
+      background: var(--bg) !important;
+    }
+
+    /* Legend */
+    .legend-i {
+      color: var(--muted) !important;
+    }
+
+    /* QR wrap */
+    .qr-wrap {
+      background: var(--surface) !important;
+    }
+
+    .qr-wrap p {
+      color: var(--muted) !important;
+    }
+  </style>
+
+</head>
+
+<body>
+  <div class="shell">
+    <div class="phone" id="phone">
+
+      <!-- ════════════════════════════════════════
+         SCREEN 0 — GATE REGISTRATION
+    ════════════════════════════════════════ -->
+      <div class="screen active" id="s0">
+        <div class="sbar"><span class="sbar-time" id="t0">9:41</span>
+          <div class="sbar-icons"><!--icons--><svg width="16" height="11" viewBox="0 0 16 11" fill="none">
+              <rect x=".5" y=".5" width="13" height="10" rx="2" stroke="white" stroke-width="1.2" opacity=".9" />
+              <rect x="14" y="3.5" width="1.5" height="4" rx=".75" fill="white" opacity=".5" />
+              <rect x="1.5" y="1.5" width="10" height="8" rx="1.2" fill="white" opacity=".9" />
+            </svg></div>
+        </div>
+
+        <div class="hdr" style="padding-top:10px;">
+          <div
+            style="width:38px;height:38px;background:rgba(99,179,237,.14);border-radius:50%;border:1px solid rgba(99,179,237,.3);display:flex;align-items:center;justify-content:center;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#63B3ED" stroke-width="2"
+              stroke-linecap="round">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              <polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+          </div>
+          <div class="hdr-text">
+            <h2>Đăng ký vào bãi</h2>
+            <p>Nhập biển số xe để bắt đầu</p>
+          </div>
+        </div>
+
+        <div id="conn0" class="conn-badge disconnected">
+          <div class="conn-dot"></div><span id="conn0-txt">Đang kết nối máy chủ…</span>
+        </div>
+
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 20px;gap:14px;">
+          <!-- Entry Registration Card -->
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:18px;padding:24px 20px;">
+            <div style="font-size:13px;color:rgb(0, 0, 0);margin-bottom:18px;line-height:1.6;">
+              Vui lòng nhập biển số xe của bạn trước khi vào bãi. Hệ thống sẽ tự động nhận diện vị trí đỗ xe.
+            </div>
+            <div class="field">
+              <label>Biển số xe</label>
+              <input id="plate-input" type="text" placeholder="VD: 51F-123.45" maxlength="12" />
+            </div>
+            <button class="btn btn-blue" id="btn-register" onclick="doRegister()">Đăng ký vào bãi →</button>
+          </div>
+
+          <!-- Divider -->
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="flex:1;height:1px;background:var(--border);"></div>
+            <span style="font-size:11px;color:var(--muted);">hoặc</span>
+            <div style="flex:1;height:1px;background:var(--border);"></div>
+          </div>
+
+          <!-- Pay Later Card -->
+          <div style="background:var(--card);border:1px solid rgba(251,185,53,.25);border-radius:18px;padding:20px;">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+              <div
+                style="width:36px;height:36px;background:rgba(251,185,53,.15);border-radius:50%;border:1px solid rgba(251,185,53,.3);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FBB935" stroke-width="2"
+                  stroke-linecap="round">
+                  <rect x="1" y="4" width="22" height="16" rx="2" />
+                  <line x1="1" y1="10" x2="23" y2="10" />
+                </svg>
+              </div>
+              <div>
+                <div style="font-size:14px;font-weight:400;color:rgb(0, 0, 0);">Thanh toán xe của bạn</div>
+                <div style="font-size:11px;color:rgba(0, 0, 0, 0.401);">Dành cho xe đã đỗ trong bãi</div>
+              </div>
+            </div>
+            <div style="font-size:11px;color:rgb(0, 0, 0);line-height:1.6;margin-bottom:14px;">Nhập biển số xe
+              để tìm kiếm phiên đỗ xe và hoàn tất thanh toán.</div>
+            <div class="field" style="margin-bottom:10px;">
+              <label>Biển số xe</label>
+              <input id="pay-later-plate-input" type="text" placeholder="VD: 51F-123.45" maxlength="12" />
+            </div>
+            <button class="btn btn-amber" id="btn-pay-later" onclick="doLookupPayment()">Tìm kiếm phiên đỗ xe →</button>
+          </div>
+
+          <div
+            style="background:rgba(250, 204, 21, 0.138);border:1px solid rgba(252, 208, 32, 0.844);border-radius:12px;padding:2px 14px;">
+            <div style="font-size:11px;color:rgba(250,204,21,.8);font-weight:600;margin-bottom:4px;">Lưu ý</div>
+            <div style="font-size:11px;color:rgb(0250,204,21,.8);line-height:1.6;">AI sẽ tự động phát hiện vị trí đỗ xe
+              của bạn. Hãy làm theo hướng dẫn trên màn hình.</div>
+          </div>
+        </div>
+      </div>
+
+
+
+      <!-- ════════════════════════════════════════
+         SCREEN 2 — CAMERA / NAVIGATION
+    ════════════════════════════════════════ -->
+      <div class="screen" id="s2">
+        <div class="sbar"><span class="sbar-time" id="t2">9:43</span>
+          <div class="sbar-icons"><svg width="16" height="11" viewBox="0 0 16 11" fill="none">
+              <rect x=".5" y=".5" width="13" height="10" rx="2" stroke="white" stroke-width="1.2" opacity=".9" />
+              <rect x="14" y="3.5" width="1.5" height="4" rx=".75" fill="white" opacity=".5" />
+              <rect x="1.5" y="1.5" width="10" height="8" rx="1.2" fill="white" opacity=".9" />
+            </svg></div>
+        </div>
+        <div class="hdr">
+          <button class="hdr-back" onclick="doFinishSession()"><svg viewBox="0 0 24 24">
+              <polyline points="15 18 9 12 15 6" />
+            </svg></button>
+          <div class="hdr-text">
+            <h2>Camera dẫn đường</h2>
+            <p>Theo dõi ô đỗ trên camera AI</p>
+          </div>
+        </div>
+
+        <div class="cam-wrap" id="cam-wrap">
+          <img id="cam-img" src="" alt="camera stream"
+            onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22390%22 height=%22260%22><rect width=%22390%22 height=%22260%22 fill=%22%23111827%22/><text x=%22195%22 y=%22130%22 fill=%22rgba(255,255,255,.3)%22 font-size=%2213%22 text-anchor=%22middle%22 font-family=%22sans-serif%22>Camera chưa kết nối</text></svg>'" />
+          <div class="cam-overlay">
+            <div class="cam-badge live">● LIVE</div>
+            <div class="cam-badge slot" id="cam-slot-badge">Ô: –</div>
+          </div>
+        </div>
+
+        <div class="bsheet" style="margin-top:12px;">
+          <div class="bhandle"></div>
+          <div style="margin-bottom:12px;">
+            <div style="font-size:13px;font-weight:700;color:var(--white);margin-bottom:3px;" id="nav-title">Hệ thống
+              đang dẫn đường</div>
+            <div style="font-size:11px;color:var(--muted);">AI sẽ hiển thị đường đi ngay trên camera</div>
+          </div>
+          <div class="icard mb12">
+            <div class="irow"><span class="ik">Ô đỗ mục tiêu</span><span class="iv" id="nav-slot">–</span></div>
+            <div class="irow"><span class="ik">Biển số xe</span><span class="iv" id="nav-plate">–</span></div>
+            <div class="irow"><span class="ik">Session ID</span><span class="iv" id="nav-session"
+                style="font-size:10px;color:rgba(0,0,0,.5);">–</span></div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-green" style="flex:1;" onclick="goScreen(3)">Tôi đã đến nơi ✓</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════
+         SCREEN 3 — PARKED SUCCESSFULLY
+    ════════════════════════════════════════ -->
+      <div class="screen" id="s3">
+        <div class="sbar"><span class="sbar-time" id="t3">9:47</span>
+          <div class="sbar-icons"><svg width="16" height="11" viewBox="0 0 16 11" fill="none">
+              <rect x=".5" y=".5" width="13" height="10" rx="2" stroke="white" stroke-width="1.2" opacity=".9" />
+              <rect x="14" y="3.5" width="1.5" height="4" rx=".75" fill="white" opacity=".5" />
+              <rect x="1.5" y="1.5" width="10" height="8" rx="1.2" fill="white" opacity=".9" />
+            </svg></div>
+        </div>
+
+        <div class="success-body">
+          <div class="sicon" style="background:rgba(52,211,153,.12);border:2px solid rgba(52,211,153,.35);">
+            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          <div class="s-title">Đỗ xe thành công!</div>
+          <div class="s-sub">Xe của bạn đã được ghi nhận tại ô <span id="s3-slot"
+              style="color:var(--blue);font-weight:700;">–</span></div>
+
+          <div class="icard" style="width:100%;">
+            <div class="irow"><span class="ik">Biển số xe</span><span class="iv" id="s3-plate">–</span></div>
+            <div class="irow"><span class="ik">Ô đỗ</span><span class="iv" id="s3-slot2">–</span></div>
+            <div class="irow"><span class="ik">Thời gian vào</span><span class="iv" id="s3-time">–</span></div>
+            <div class="irow"><span class="ik">Session ID</span><span class="iv" id="s3-session"
+                style="font-size:10px;color:rgba(0,0,0,.5);">-</span></div>
+          </div>
+
+          <div
+            style="background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.2);border-radius:12px;padding:14px 16px;width:100%;text-align:center;">
+            <div style="font-size:12px;color:rgba(52,211,153,.8);font-weight:600;margin-bottom:4px;">✓ Xe đã được ghi
+              nhận</div>
+            <div style="font-size:11px;color:rgb(0, 0, 0);line-height:1.6;">Bạn có thể rời ứng dụng và quay lại
+              thanh toán khi lấy xe.</div>
+          </div>
+
+          <button class="btn btn-amber" style="width:100%;" onclick="doStartPayment()">Thanh toán ngay →</button>
+          <button class="btn btn-ghost" style="width:100%;margin-top:-2px;" onclick="doFinish()">Thoát • Thanh toán
+            sau</button>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════
+         SCREEN 4 — PAYMENT (VietQR)
+    ════════════════════════════════════════ -->
+      <div class="screen" id="s4">
+        <div class="sbar"><span class="sbar-time" id="t4">9:52</span>
+          <div class="sbar-icons"><svg width="16" height="11" viewBox="0 0 16 11" fill="none">
+              <rect x=".5" y=".5" width="13" height="10" rx="2" stroke="white" stroke-width="1.2" opacity=".9" />
+              <rect x="14" y="3.5" width="1.5" height="4" rx=".75" fill="white" opacity=".5" />
+              <rect x="1.5" y="1.5" width="10" height="8" rx="1.2" fill="white" opacity=".9" />
+            </svg></div>
+        </div>
+        <div class="hdr">
+          <button class="hdr-back" onclick="goScreen(3)"><svg viewBox="0 0 24 24">
+              <polyline points="15 18 9 12 15 6" />
+            </svg></button>
+          <div class="hdr-text">
+            <h2>Thanh toán đỗ xe</h2>
+            <p>Quét mã QR để thanh toán</p>
+          </div>
+        </div>
+
+        <div class="scroll-body">
+          <div
+            style="background:linear-gradient(135deg,#1E3A8A,#1e40af);border-radius:16px;padding:20px;text-align:center;margin-bottom:14px;">
+            <div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:6px;">Tổng phí đỗ xe</div>
+            <div><span style="font-size:34px;font-weight:700;" id="pay-amount">–</span> <span
+                style="font-size:15px;color:rgba(255,255,255,.7);">VNĐ</span></div>
+            <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:6px;" id="pay-duration">–</div>
+          </div>
+
+          <div class="qr-wrap mb12" id="qr-wrap">
+            <div class="spinner"></div>
+            <p>Đang tạo mã QR…</p>
+          </div>
+
+          <div class="icard mb12">
+            <div
+              style="font-size:10px;color:rgb(0, 0, 0);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px;">
+              Nội dung chuyển khoản</div>
+            <div style="font-size:14px;font-weight:700;color:var(--blue);letter-spacing:.04em;" id="pay-content">–</div>
+          </div>
+
+          <div class="icard mb12">
+            <div class="irow"><span class="ik">Ô đỗ xe</span><span class="iv" id="pay-slot">–</span></div>
+            <div class="irow"><span class="ik">Biển số xe</span><span class="iv" id="pay-plate">–</span></div>
+            <div class="irow"><span class="ik">Trạng thái</span>
+              <span class="iv" id="pay-status" style="color:var(--amber);">Chờ thanh toán…</span>
+            </div>
+          </div>
+
+          <div style="font-size:11px;color:var(--muted);text-align:center;line-height:1.7;margin-bottom:20px;">
+            Sau khi chuyển khoản thành công, cổng ra sẽ tự động mở.<br />
+            Bạn có <strong style="color:var(--amber);">15 phút</strong> để ra khỏi bãi.
+          </div>
+          <button class="btn btn-green" style="width:100%;margin-bottom:12px;"
+            onclick="doManualPaymentConfirm(event)">Đã thanh toán (Mô phỏng) ✓</button>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════
+         SCREEN 5 — PAYMENT SUCCESS / EXIT
+    ════════════════════════════════════════ -->
+      <div class="screen" id="s5">
+        <div class="sbar"><span class="sbar-time" id="t5">9:53</span>
+          <div class="sbar-icons"><svg width="16" height="11" viewBox="0 0 16 11" fill="none">
+              <rect x=".5" y=".5" width="13" height="10" rx="2" stroke="white" stroke-width="1.2" opacity=".9" />
+              <rect x="14" y="3.5" width="1.5" height="4" rx=".75" fill="white" opacity=".5" />
+              <rect x="1.5" y="1.5" width="10" height="8" rx="1.2" fill="white" opacity=".9" />
+            </svg></div>
+        </div>
+
+        <div class="success-body">
+          <div class="sicon" style="background:rgba(99,179,237,.12);border:2px solid rgba(99,179,237,.35);">
+            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#63B3ED" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          <div class="s-title">Thanh toán thành công</div>
+          <div class="s-sub">Cảm ơn bạn đã sử dụng dịch vụ của chúng tôi</div>
+
+          <div class="timer-box green" style="width:100%;">
+            <div>
+              <div class="tlabel">Thời gian còn lại để ra khỏi bãi</div>
+              <div class="tval" id="exit-timer">15:00</div>
+            </div>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2"
+              stroke-linecap="round">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+          </div>
+
+          <div class="icard" style="width:100%;">
+            <div class="irow"><span class="ik">Biển số xe</span><span class="iv" id="s5-plate">–</span></div>
+            <div class="irow"><span class="ik">Ô đỗ xe</span><span class="iv" id="s5-slot">–</span></div>
+            <div class="irow"><span class="ik">Số tiền</span><span class="iv" style="color:var(--green);"
+                id="s5-amount">–</span></div>
+            <div class="irow"><span class="ik">Mã giao dịch</span><span class="iv" id="s5-ref"
+                style="font-size:10px;color:rgb(0, 0, 0);">–</span></div>
+          </div>
+
+          <button class="btn btn-green" style="width:100%;" onclick="doFinish()">Hoàn tất · Quay về trang chủ</button>
+        </div>
+      </div>
+
+      <!-- ╔════════════════════════════════════════
+         SCREEN 6 — PAY LATER (Lookup by plate)
+     ════════════════════════════════════════ -->
+      <div class="screen" id="s6">
+        <div class="sbar"><span class="sbar-time" id="t6">9:41</span>
+          <div class="sbar-icons"><svg width="16" height="11" viewBox="0 0 16 11" fill="none">
+              <rect x=".5" y=".5" width="13" height="10" rx="2" stroke="white" stroke-width="1.2" opacity=".9" />
+              <rect x="14" y="3.5" width="1.5" height="4" rx=".75" fill="white" opacity=".5" />
+              <rect x="1.5" y="1.5" width="10" height="8" rx="1.2" fill="white" opacity=".9" />
+            </svg></div>
+        </div>
+        <div class="hdr">
+          <button class="hdr-back" onclick="goScreen(0)"><svg viewBox="0 0 24 24">
+              <polyline points="15 18 9 12 15 6" />
+            </svg></button>
+          <div class="hdr-text">
+            <h2>Thanh toán đỗ xe</h2>
+            <p>Tìm phiên đỗ xe theo biển số</p>
+          </div>
+        </div>
+
+        <div class="scroll-body">
+          <!-- Session info card (hidden until found) -->
+          <div id="s6-not-found"
+            style="display:none;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.25);border-radius:14px;padding:16px;margin-bottom:14px;text-align:center;">
+            <div style="font-size:22px;margin-bottom:8px;">⚠️</div>
+            <div style="font-size:14px;font-weight:700;color:var(--red);margin-bottom:4px;">Không tìm thấy phiên</div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.5;">Biển số xe này không có phiên đỗ xe nào đang
+              hoạt động, hoặc đã được thanh toán.</div>
+          </div>
+
+          <div id="s6-session-card" style="display:none;">
+            <div
+              style="background:linear-gradient(135deg,#1E3A8A,#1e40af);border-radius:16px;padding:20px;text-align:center;margin-bottom:14px;">
+              <div style="font-size:11px;color:rgba(255,255,255,.6);margin-bottom:6px;">Tổng phí đỗ xe</div>
+              <div><span style="font-size:34px;font-weight:700;" id="s6-amount">5.000</span> <span
+                  style="font-size:15px;color:rgba(255,255,255,.7);">VNĐ</span></div>
+            </div>
+
+            <div class="icard mb12">
+              <div class="irow"><span class="ik">Biển số xe</span><span class="iv" id="s6-plate">–</span></div>
+              <div class="irow"><span class="ik">Ô đỗ</span><span class="iv" id="s6-slot">–</span></div>
+              <div class="irow"><span class="ik">Thời gian vào</span><span class="iv" id="s6-time">–</span></div>
+            </div>
+
+            <div class="qr-wrap mb12" id="s6-qr-wrap">
+              <div class="spinner"></div>
+              <p>Đang tạo mã QR…</p>
+            </div>
+
+            <div class="icard mb12">
+              <div
+                style="font-size:10px;color:rgb(0, 0, 0);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px;">
+                Nội dung chuyển khoản</div>
+              <div style="font-size:14px;font-weight:700;color:var(--blue);letter-spacing:.04em;" id="s6-content">–
+              </div>
+            </div>
+
+            <div style="font-size:11px;color:var(--muted);text-align:center;line-height:1.7;margin-bottom:16px;">
+              Sau khi chuyển khoản thành công, cổng ra sẽ tự động mở.<br />
+              Bạn có <strong style="color:var(--amber);">15 phút</strong> để ra khỏi bãi.
+            </div>
+            <button class="btn btn-green" style="width:100%; margin-bottom:16px" id="s6-confirm-btn"
+              onclick="doPayLaterConfirm(event)">Đã
+              thanh toán (Mô phỏng) ✓</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /phone -->
+  </div><!-- /shell -->
+
+  <script>
+    // ══════════════════════════════════════════════
+    // CONFIG — change BASE_URL to match your server
+    // ══════════════════════════════════════════════
+    const BASE_URL = 'http://localhost:8000';
+    const SSE_URL = `${BASE_URL}/realtime/slots`;
+    const CAM_URL = `${BASE_URL}/camera/stream`;
+    const SOCKET_URL = BASE_URL;
+
+    // ══════════════════════════════════════════════
+    // STATE
+    // ══════════════════════════════════════════════
+    const state = {
+      screen: 0,
+      plate: '',
+      sessionId: null,
+      slotId: null,
+      selectedSlot: null,
+      fee: null,
+      payContent: null,
+      parkStart: null,
+      sseSource: null,
+      parkInterval: null,
+      exitInterval: null,
+      slotData: {},   // { slotId: { occupied: bool, zone: str } }
+      connected: false,
+    };
+
+    // ══════════════════════════════════════════════
+    // CLOCK
+    // ══════════════════════════════════════════════
+    function updateClocks() {
+      const now = new Date();
+      const t = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      document.querySelectorAll('[id^="t"]').forEach(el => { if (/^t\d$/.test(el.id)) el.textContent = t; });
+    }
+    setInterval(updateClocks, 10000);
+    updateClocks();
+
+    // ══════════════════════════════════════════════
+    // SCREEN NAVIGATION
+    // ══════════════════════════════════════════════
+    function goScreen(n) {
+      document.getElementById('s' + state.screen).classList.remove('active');
+      document.getElementById('s' + n).classList.add('active');
+      state.screen = n;
+      // We no longer render the map UI on the frontend, 
+      // but we still keep the real-time state for reference if needed.
+    }
+
+    // ══════════════════════════════════════════════
+    // SSE — real-time slot updates
+    // ══════════════════════════════════════════════
+    function startSSE() {
+      if (state.sseSource) state.sseSource.close();
+      const src = new EventSource(SSE_URL);
+      state.sseSource = src;
+
+      src.addEventListener('slots_update', e => {
+        try {
+          const data = JSON.parse(e.data);
+          onSlotsUpdate(data);
+          setConnected(true);
+        } catch (err) { console.error('SSE parse error', err); }
+      });
+
+      src.onerror = () => setConnected(false);
+      src.onopen = () => setConnected(true);
+    }
+
+    function setConnected(ok) {
+      state.connected = ok;
+      const badges = document.querySelectorAll('[id^="conn"]');
+      badges.forEach(b => {
+        b.className = 'conn-badge' + (ok ? '' : ' disconnected');
+        const txt = b.querySelector('span');
+        if (txt) txt.textContent = ok ? 'Kết nối thời gian thực ✓' : 'Mất kết nối · Đang thử lại…';
+      });
+    }
+
+    // ══════════════════════════════════════════════
+    function onSlotsUpdate(data) {
+      const slotsArray = Array.isArray(data.slots) ? data.slots : [];
+
+      // Populate state.slotData for UUID lookup
+      state.slotData = {};
+      slotsArray.forEach(s => {
+        state.slotData[s.slot_number] = { uuid: s.id, occupied: s.is_occupied };
+      });
+
+      // Update our slot dynamically if backend created a session
+      if (state.sessionId && Array.isArray(data.active_sessions)) {
+        const mySession = data.active_sessions.find(s => s.id === state.sessionId);
+        if (mySession && mySession.slot_id) {
+          const mySlot = slotsArray.find(s => s.id === mySession.slot_id);
+          if (mySlot && mySlot.slot_number !== state.slotId) {
+            state.slotId = mySlot.slot_number;
+            document.getElementById('nav-slot').textContent = state.slotId;
+            document.getElementById('cam-slot-badge').textContent = 'Ô: ' + state.slotId;
+            document.getElementById('s3-slot').textContent = state.slotId;
+            document.getElementById('s3-slot2').textContent = state.slotId;
+            document.getElementById('pay-slot').textContent = state.slotId;
+            document.getElementById('s5-slot').textContent = state.slotId;
+
+            if (mySession.start_time) {
+              const st = new Date(mySession.start_time);
+              document.getElementById('s3-time').textContent = st.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+            } else {
+              document.getElementById('s3-time').textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+            }
+          }
+        }
+      }
+    }
+
+
+    // ══════════════════════════════════════════════
+    // SOCKET.IO — payment & parking events
+    // ══════════════════════════════════════════════
+    let socket = null;
+    function initSocket() {
+      try {
+        socket = io(SOCKET_URL, { transports: ['websocket'], reconnectionAttempts: 5 });
+        socket.on('payment_successful', data => {
+          console.log('Payment successful:', data);
+          onPaymentSuccess(data);
+        });
+        socket.on('parking_successful', data => {
+          console.log('Parking finished by AI:', data);
+          if (state.sessionId && data.session_id === state.sessionId) {
+            goScreen(3);
+          }
+        });
+      } catch (e) {
+        console.warn('Socket.IO not available:', e.message);
+      }
+    }
+
+    function onPaymentSuccess(data) {
+      // Fill screen 5
+      document.getElementById('s5-plate').textContent = state.plate || data.license_plate || '–';
+      document.getElementById('s5-slot').textContent = state.slotId || '–';
+      document.getElementById('s5-amount').textContent = state.fee ? state.fee.toLocaleString('vi-VN') + ' VNĐ' : '–';
+      document.getElementById('s5-ref').textContent = data.reference_code || 'Đã xác nhận';
+
+      // Update payment screen status
+      document.getElementById('pay-status').textContent = 'Đã thanh toán ✓';
+      document.getElementById('pay-status').style.color = 'var(--green)';
+
+      startExitTimer();
+      goScreen(5);
+    }
+
+    // ══════════════════════════════════════════════
+    // API CALLS
+    // ══════════════════════════════════════════════
+    async function api(method, path, body) {
+      const res = await fetch(BASE_URL + path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    // ── Gate register ──
+    async function doRegister() {
+      const plate = document.getElementById('plate-input').value.trim().toUpperCase();
+      if (!plate) { alert('Vui lòng nhập biển số xe!'); return; }
+      const btn = document.getElementById('btn-register');
+      btn.disabled = true;
+      btn.textContent = 'Đang đăng ký…';
+      try {
+        const resStart = await api('POST', '/start', {
+          camera_url: CAM_URL,
+          frame_base64: null,
+          slot_id: null,
+        });
+        state.sessionId = resStart.session_id;
+        document.getElementById('nav-session').textContent = resStart.session_id?.slice(0, 8) + '…';
+        document.getElementById('s3-session').textContent = resStart.session_id?.slice(0, 8) + '…';
+        document.getElementById('cam-img').src = CAM_URL;
+
+        await api('POST', '/start/license', {
+          original_plate: 'UNKNOWN',
+          confirmed_plate: plate
+        });
+
+        state.plate = plate;
+        document.getElementById('nav-plate').textContent = plate;
+        document.getElementById('pay-plate').textContent = plate;
+        document.getElementById('s3-plate').textContent = plate;
+        document.getElementById('s5-plate').textContent = plate;
+        document.getElementById('nav-slot').textContent = "Đang tìm...";
+        document.getElementById('cam-slot-badge').textContent = 'Đang tìm...';
+        state.parkStart = Date.now();
+        clearInterval(state.parkInterval);
+        state.parkInterval = setInterval(updateParkTimer, 1000);
+
+        goScreen(2);
+      } catch (e) {
+        alert('Lỗi đăng ký: ' + e.message);
+        btn.disabled = false;
+        btn.textContent = 'Đăng ký vào bãi →';
+      }
+    }
+
+    // ── Arrive → show parked screen ──
+    // Screen 3 is triggered by user tapping "Tôi đã đến nơi" in the nav screen
+    // The AI's /session/claim will also update slot state in the backend
+
+    // ── Start payment → fetch VietQR ──
+    async function doStartPayment() {
+      goScreen(4);
+      document.getElementById('qr-wrap').innerHTML = '<div class="spinner"></div><p style="color:var(--muted);">Đang tạo mã QR…</p>';
+      try {
+        const res = await api('POST', '/payment', {
+          session_id: state.sessionId,
+          payment_method: 'vietqr',
+        });
+        state.fee = res.fee;
+        state.payContent = res.content;
+
+        document.getElementById('pay-amount').textContent = res.fee?.toLocaleString('vi-VN') || '–';
+        document.getElementById('pay-content').textContent = res.content || '–';
+        document.getElementById('pay-duration').textContent = getDuration();
+
+        // Render QR image from VietQR
+        document.getElementById('qr-wrap').innerHTML = `
+      <img src="${res.qr_url}" alt="VietQR" style="width:200px;height:200px;border-radius:10px;" onerror="this.outerHTML='<p style=color:var(--red)>Không tải được mã QR</p>'"/>
+      <p style="font-size:11px;color:#555;text-align:center;">Mở app ngân hàng và quét mã QR</p>
+    `;
+      } catch (e) {
+        document.getElementById('qr-wrap').innerHTML = `<p style="color:var(--red);font-size:12px;">Lỗi: ${e.message}</p>`;
+      }
+    }
+
+    async function doManualPaymentConfirm(event) {
+      if (!state.sessionId) return;
+      const btn = event.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Đang xử lý...';
+      try {
+        await api('POST', '/payment/manual-finish', { session_id: state.sessionId, payment_method: 'vietqr' });
+        // Immediately navigate to success screen with populated data
+        onPaymentSuccess({ license_plate: state.plate, reference_code: 'MANUAL-CONFIRM' });
+      } catch (e) {
+        alert('Lỗi xác nhận thanh toán: ' + e.message);
+        btn.disabled = false;
+        btn.textContent = 'Đã thanh toán (Mô phỏng) ✓';
+      }
+    }
+
+    // ── Pay Later: lookup session by plate ──
+    async function doLookupPayment() {
+      const plate = document.getElementById('pay-later-plate-input').value.trim().toUpperCase();
+      if (!plate) { alert('Vui lòng nhập biển số xe!'); return; }
+      const btn = document.getElementById('btn-pay-later');
+      btn.disabled = true;
+      btn.textContent = 'Đang tìm kiếm…';
+
+      // Navigate to Screen 6 first
+      goScreen(6);
+      document.getElementById('s6-not-found').style.display = 'none';
+      document.getElementById('s6-session-card').style.display = 'none';
+
+      try {
+        const res = await fetch(`${BASE_URL}/session/lookup-by-plate?plate=${encodeURIComponent(plate)}`);
+        const data = await res.json();
+
+        if (!data.found || data.is_paid) {
+          document.getElementById('s6-not-found').style.display = 'block';
+          btn.disabled = false;
+          btn.textContent = 'Tìm kiếm phiên đỗ xe →';
+          return;
+        }
+
+        // Store session in state for the payment confirm
+        state.sessionId = data.session_id;
+        state.plate = data.license_plate || plate;
+        state.slotId = data.slot_number || '–';
+
+        // Populate session card
+        document.getElementById('s6-plate').textContent = data.license_plate || plate;
+        document.getElementById('s6-slot').textContent = data.slot_number || '–';
+        if (data.start_time) {
+          const st = new Date(data.start_time);
+          document.getElementById('s6-time').textContent = st.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+        } else {
+          document.getElementById('s6-time').textContent = '–';
+        }
+
+        // Fetch QR code
+        document.getElementById('s6-qr-wrap').innerHTML = '<div class="spinner"></div><p style="color:var(--muted);">Đang tạo mã QR…</p>';
+        try {
+          const payRes = await api('POST', '/payment', { session_id: data.session_id, payment_method: 'vietqr' });
+          state.fee = payRes.fee;
+          document.getElementById('s6-amount').textContent = payRes.fee?.toLocaleString('vi-VN') || '5.000';
+          document.getElementById('s6-content').textContent = payRes.content || '–';
+          document.getElementById('s6-qr-wrap').innerHTML = `
+            <img src="${payRes.qr_url}" alt="VietQR" style="width:200px;height:200px;border-radius:10px;" onerror="this.outerHTML='<p style=color:var(--red)>Không tải được mã QR</p>'"/>
+            <p style="font-size:11px;color:#555;text-align:center;">Mở app ngân hàng và quét mã QR</p>
+          `;
+        } catch (qrErr) {
+          document.getElementById('s6-qr-wrap').innerHTML = `<p style="color:var(--red);font-size:12px;">Lỗi tạo QR: ${qrErr.message}</p>`;
+        }
+
+        document.getElementById('s6-session-card').style.display = 'block';
+      } catch (e) {
+        document.getElementById('s6-not-found').style.display = 'block';
+        document.getElementById('s6-not-found').querySelector('div:nth-child(2)').textContent = 'Lỗi: ' + e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Tìm kiếm phiên đỗ xe →';
+      }
+    }
+
+    // ── Pay Later: confirm payment ──
+    async function doPayLaterConfirm(event) {
+      if (!state.sessionId) return;
+      const btn = event.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Đang xử lý...';
+      try {
+        await api('POST', '/payment/manual-finish', { session_id: state.sessionId, payment_method: 'vietqr' });
+        // Immediately navigate to success screen
+        onPaymentSuccess({ license_plate: state.plate, reference_code: 'MANUAL-CONFIRM' });
+      } catch (e) {
+        alert('Lỗi xác nhận thanh toán: ' + e.message);
+        btn.disabled = false;
+        btn.textContent = 'Đã thanh toán (Mô phỏng) ✓';
+      }
+    }
+
+    // ── Finish session (no payment) — legacy, kept for safety ──
+    async function doFinishSession() {
+      if (!state.sessionId) { goScreen(0); return; }
+      try {
+        const slotInfo = state.slotData[state.slotId];
+        const slotUuid = slotInfo ? slotInfo.uuid || slotInfo.id : state.slotId;
+        await api('POST', '/finish', { session_id: state.sessionId, selected_slot_id: slotUuid });
+      } catch (e) { console.warn(e); }
+      doFinish();
+    }
+
+    // ── Reset & go home ──
+    function doFinish() {
+      clearInterval(state.parkInterval);
+      clearInterval(state.exitInterval);
+      state.sessionId = null;
+      state.slotId = null;
+      state.plate = '';
+      state.parkStart = null;
+      document.getElementById('plate-input').value = '';
+      document.getElementById('pay-later-plate-input').value = '';
+      goScreen(0);
+    }
+
+    // ══════════════════════════════════════════════
+    // TIMERS
+    // ══════════════════════════════════════════════
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function updateParkTimer() {
+      if (!state.parkStart) return;
+      const s = Math.floor((Date.now() - state.parkStart) / 1000);
+      document.getElementById('park-timer').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+    }
+
+    function getDuration() {
+      if (!state.parkStart) return '–';
+      const s = Math.floor((Date.now() - state.parkStart) / 1000);
+      return `${Math.floor(s / 60)} phút ${s % 60} giây`;
+    }
+
+    function startExitTimer() {
+      let secs = 900;
+      clearInterval(state.exitInterval);
+      state.exitInterval = setInterval(() => {
+        secs = Math.max(0, secs - 1);
+        document.getElementById('exit-timer').textContent = pad(Math.floor(secs / 60)) + ':' + pad(secs % 60);
+        if (secs === 0) clearInterval(state.exitInterval);
+      }, 1000);
+    }
+
+    // ══════════════════════════════════════════════
+    // INIT
+    // ══════════════════════════════════════════════
+    startSSE();
+    initSocket();
+  </script>
+</body>
+
+</html>
